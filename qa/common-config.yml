@@ -2,6 +2,21 @@ services:
   network-deploy-service:
     networks:
       - joh00
+
+  microservice-db-config:
+    extends:
+      service: network-deploy-service
+    image: mysql
+    healthcheck:
+      test: [ "CMD","mysqladmin","ping","-h","localhost" ]
+      timeout: 10s
+      retries: 10
+      interval: 10s
+      start_period: 10s
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+
+  #For config server to use
   microservice-base-config:
     extends:
       service: network-deploy-service
@@ -9,11 +24,22 @@ services:
       resources:
         limits:
           memory: 700m
-    environment:
-      SPRING_RABBITMQ_HOST: "rabbit"
+    #environment:
+      #SPRING_RABBITMQ_HOST: "rabbit"
+
+  #For eureka server to use as it requires config server details
   microservice-configserver-config:
     extends:
       service: microservice-base-config
     environment:
       SPRING_PROFILES_ACTIVE: qa
-      SPRING_CONFIG_IMPORT: configserver:http//configserver:8071/
+      SPRING_CONFIG_IMPORT: configserver:http://configserver:8071/
+
+  #For microservices to use as it requires eureka server details and config server details
+  microservice-eurekaserver-config:
+    extends:
+      service: microservice-configserver-config
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8070/eureka/
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
